@@ -8,6 +8,7 @@ services:
   - type: web
     name: agrofarm-app
     runtime: docker
+    rootDir: agrofarm_app
     plan: free
     envVars:
       - key: DATABASE_URL
