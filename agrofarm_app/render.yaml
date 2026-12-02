@@ -1,0 +1,18 @@
+databases:
+  - name: agrofarm-db
+    databaseName: agrofarm_db
+    user: agrofarm
+    plan: free
+
+services:
+  - type: web
+    name: agrofarm-app
+    runtime: docker
+    plan: free
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: agrofarm-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true

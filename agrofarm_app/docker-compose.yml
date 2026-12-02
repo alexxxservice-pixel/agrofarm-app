@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: agrofarm_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agrofarm
+      POSTGRES_PASSWORD: agrofarm_pass
+      POSTGRES_DB: agrofarm_db
+      TZ: Europe/Kyiv
+    volumes:
+      - agrofarm_pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5433:5432"
+    networks:
+      - agrofarm_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agrofarm -d agrofarm_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: agrofarm_app
+    restart: unless-stopped
+    env_file:
+      - .env.docker
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - agrofarm_network
+
+volumes:
+  agrofarm_pgdata:
+
+networks:
+  agrofarm_network:
+    driver: bridge

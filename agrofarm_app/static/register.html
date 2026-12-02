@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgroFarm — Реєстрація</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { darkMode: 'class' };</script>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100 min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-8 shadow-xl space-y-6">
+        <div class="text-center space-y-2">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-3xl shadow">🌾</div>
+            <h1 class="text-2xl font-extrabold">AgroFarm</h1>
+            <p class="text-sm text-slate-500 dark:text-zinc-400">Реєстрація нового користувача системи</p>
+        </div>
+
+        <form onsubmit="handleRegister(event)" class="space-y-4">
+            <div>
+                <label class="block text-xs font-semibold mb-1 text-slate-600 dark:text-zinc-300">Повне ім'я (ПІБ) *</label>
+                <input id="full_name" type="text" required minlength="2" placeholder="Напр. Петренко Олег Іванович"
+                    class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1 text-slate-600 dark:text-zinc-300">Ім'я користувача (логін) *</label>
+                <input id="username" type="text" required minlength="3" placeholder="Мінімум 3 символи"
+                    class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1 text-slate-600 dark:text-zinc-300">Пароль *</label>
+                <input id="password" type="password" required minlength="4" placeholder="Мінімум 4 символи"
+                    class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1 text-slate-600 dark:text-zinc-300">Роль у господарстві</label>
+                <select id="role" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500">
+                    <option value="worker">Працівник</option>
+                    <option value="agronomist">Агроном</option>
+                    <option value="veterinarian">Ветеринар</option>
+                    <option value="admin">Адміністратор</option>
+                </select>
+            </div>
+            <div id="err-box" class="hidden text-xs text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-2"></div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">
+                Зареєструватися
+            </button>
+        </form>
+
+        <div class="text-center text-xs text-slate-500 dark:text-zinc-400 space-y-2">
+            <p>Вже маєте акаунт? <a href="/login" class="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">Увійти</a></p>
+            <p><a href="/" class="hover:underline">← Повернутися на головну</a></p>
+        </div>
+    </div>
+
+    <script>
+        if (localStorage.getItem('agro_theme') === 'dark') document.documentElement.classList.add('dark');
+
+        async function handleRegister(e) {
+            e.preventDefault();
+            const errBox = document.getElementById('err-box');
+            errBox.classList.add('hidden');
+            const res = await fetch('/api/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    full_name: document.getElementById('full_name').value,
+                    username: document.getElementById('username').value,
+                    password: document.getElementById('password').value,
+                    role: document.getElementById('role').value,
+                })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                errBox.textContent = data.detail || 'Помилка реєстрації';
+                errBox.classList.remove('hidden');
+                return;
+            }
+            window.location.href = '/';
+        }
+    </script>
+</body>
+</html>

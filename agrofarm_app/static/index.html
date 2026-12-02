@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgroFarm — Інформаційна система управління фермою</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { darkMode: 'class' };
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100 min-h-screen transition-colors">
+    <header class="border-b border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 backdrop-blur sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-xl font-bold shadow">🌾</div>
+                <div>
+                    <h1 class="font-extrabold text-lg leading-tight">AgroFarm <span class="text-emerald-600 dark:text-emerald-400">DB</span></h1>
+                    <p class="text-xs text-slate-500 dark:text-zinc-400">PostgreSQL + Docker</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="exportData()" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
+                    📤 Експорт JSON
+                </button>
+                <label class="cursor-pointer px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
+                    📥 Імпорт складу
+                    <input type="file" accept=".json" class="hidden" onchange="importData(this)">
+                </label>
+                <button onclick="toggleTheme()" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
+                    🌓 Змінити тему
+                </button>
+                <div id="auth-controls" class="flex items-center gap-2"></div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        <!-- KPI Dashboard -->
+        <section id="kpi-grid" class="grid grid-cols-2 md:grid-cols-5 gap-4"></section>
+
+        <!-- Navigation Tabs -->
+        <div class="flex flex-wrap gap-2 border-b border-slate-200 dark:border-zinc-800 pb-3">
+            <button id="tab-btn-plantings" onclick="switchTab('plantings')" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold bg-emerald-600 text-white">🌾 Посіви та поля</button>
+            <button id="tab-btn-animals" onclick="switchTab('animals')" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold bg-slate-200 dark:bg-zinc-800">🐄 Тварини та ветогляд</button>
+            <button id="tab-btn-inventory" onclick="switchTab('inventory')" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold bg-slate-200 dark:bg-zinc-800">📦 Склад і техніка</button>
+            <button id="tab-btn-finance" onclick="switchTab('finance')" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold bg-slate-200 dark:bg-zinc-800">💰 Фінанси</button>
+            <button id="tab-btn-workers" onclick="switchTab('workers')" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold bg-slate-200 dark:bg-zinc-800">👷 Працівники</button>
+            <button id="tab-btn-reports" onclick="switchTab('reports')" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold bg-slate-200 dark:bg-zinc-800">📊 SQL-звіти</button>
+        </div>
+
+        <!-- Tab Panels -->
+        <section id="panel-plantings" class="space-y-6"></section>
+        <section id="panel-animals" class="hidden space-y-6"></section>
+        <section id="panel-inventory" class="hidden space-y-6"></section>
+        <section id="panel-finance" class="hidden space-y-6"></section>
+        <section id="panel-workers" class="hidden space-y-6"></section>
+        <section id="panel-reports" class="hidden space-y-6"></section>
+    </main>
+
+    <!-- Auth Modal -->
+    <div id="auth-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h2 id="auth-modal-title" class="text-xl font-bold">Вхід у систему AgroFarm</h2>
+                <button onclick="closeAuthModal()" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+            </div>
+            <div id="auth-login-form" class="space-y-3">
+                <input id="login-user" type="text" placeholder="Логін (демо: admin)" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3.5 py-2 text-sm">
+                <input id="login-pass" type="password" placeholder="Пароль (демо: admin123)" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3.5 py-2 text-sm">
+                <button onclick="submitLogin()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">Увійти</button>
+                <p class="text-xs text-center text-slate-500">Немає акаунту? <button onclick="toggleAuthMode(true)" class="text-emerald-600 font-semibold">Зареєструватися</button></p>
+            </div>
+            <div id="auth-reg-form" class="hidden space-y-3">
+                <input id="reg-fullname" type="text" placeholder="ПІБ" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3.5 py-2 text-sm">
+                <input id="reg-user" type="text" placeholder="Логін" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3.5 py-2 text-sm">
+                <input id="reg-pass" type="password" placeholder="Пароль (мін. 4 символи)" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3.5 py-2 text-sm">
+                <select id="reg-role" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3.5 py-2 text-sm">
+                    <option value="worker">Працівник</option>
+                    <option value="agronomist">Агроном</option>
+                    <option value="veterinarian">Ветеринар</option>
+                    <option value="admin">Адміністратор</option>
+                </select>
+                <button onclick="submitRegister()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">Зареєструватися</button>
+                <p class="text-xs text-center text-slate-500">Вже є акаунт? <button onclick="toggleAuthMode(false)" class="text-emerald-600 font-semibold">Увійти</button></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentUser = null;
+        let currentTab = 'plantings';
+        let cachedFields = [], cachedCrops = [], cachedWorkers = [], cachedAnimals = [];
+
+        function esc(s) {
+            return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        }
+
+        function toggleTheme() {
+            document.documentElement.classList.toggle('dark');
+            localStorage.setItem('agro_theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+        }
+        if (localStorage.getItem('agro_theme') === 'dark') document.documentElement.classList.add('dark');
+
+        function openAuthModal() { document.getElementById('auth-modal').classList.remove('hidden'); }
+        function closeAuthModal() { document.getElementById('auth-modal').classList.add('hidden'); }
+        function toggleAuthMode(isReg) {
+            document.getElementById('auth-login-form').classList.toggle('hidden', isReg);
+            document.getElementById('auth-reg-form').classList.toggle('hidden', !isReg);
+            document.getElementById('auth-modal-title').textContent = isReg ? 'Реєстрація в AgroFarm' : 'Вхід у систему AgroFarm';
+        }
+
+        async function api(url, opts = {}) {
+            const res = await fetch(url, {
+                headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+                ...opts
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                alert(data.detail || 'Помилка запиту');
+                throw new Error(data.detail || 'Request failed');
+            }
+            return data;
+        }
+
+        async function submitLogin() {
+            await api('/api/auth/login', {
+                method: 'POST',
+                body: JSON.stringify({
+                    username: document.getElementById('login-user').value,
+                    password: document.getElementById('login-pass').value,
+                })
+            });
+            closeAuthModal();
+            await refreshAll();
+        }
+
+        async function submitRegister() {
+            await api('/api/auth/register', {
+                method: 'POST',
+                body: JSON.stringify({
+                    full_name: document.getElementById('reg-fullname').value,
+                    username: document.getElementById('reg-user').value,
+                    password: document.getElementById('reg-pass').value,
+                    role: document.getElementById('reg-role').value,
+                })
+            });
+            closeAuthModal();
+            await refreshAll();
+        }
+
+        async function logout() {
+            await api('/api/auth/logout', { method: 'POST' });
+            await refreshAll();
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            ['plantings', 'animals', 'inventory', 'finance', 'workers', 'reports'].forEach(t => {
+                document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
+                const btn = document.getElementById(`tab-btn-${t}`);
+                btn.className = t === tab
+                    ? 'tab-btn px-4 py-2 rounded-xl text-sm font-bold bg-emerald-600 text-white'
+                    : 'tab-btn px-4 py-2 rounded-xl text-sm font-bold bg-slate-200 dark:bg-zinc-800 hover:opacity-90';
+            });
+        }
+
+        async function refreshAuth() {
+            const me = await api('/api/auth/me');
+            currentUser = me.authenticated ? me.user : null;
+            const box = document.getElementById('auth-controls');
+            if (currentUser) {
+                box.innerHTML = `
+                    <span class="text-xs px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
+                        ${esc(currentUser.full_name)} (${esc(currentUser.role)})
+                    </span>
+                    <button onclick="logout()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-500/10 text-red-600 dark:text-red-400">Вийти</button>
+                `;
+            } else {
+                box.innerHTML = `
+                    <a href="/login" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500 transition">Увійти</a>
+                    <a href="/register" class="px-3.5 py-1.5 rounded-lg text-xs font-bold border border-emerald-600 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition">Реєстрація</a>
+                `;
+            }
+        }
+
+        async function loadDashboard() {
+            const d = await api('/api/dashboard');
+            const cards = [
+                { label: 'Земельний банк', value: `${Number(d.total_area_ha || 0).toFixed(1)} га`, sub: `${d.fields_count} полів`, color: 'emerald' },
+                { label: 'Зібрано врожаю', value: `${Number(d.total_harvest_tons || 0).toFixed(1)} т`, sub: `Активних посівів: ${d.active_plantings}`, color: 'amber' },
+                { label: 'Поголів’я тварин', value: `${d.animals_count || 0} гол.`, sub: `Потребують уваги: ${d.attention_animals}`, color: 'sky' },
+                { label: 'Склад (критично)', value: `${d.low_stock_count || 0} поз.`, sub: `Активних працівників: ${d.active_workers}`, color: 'rose' },
+                { label: 'Чистий баланс', value: `${Number(d.net_profit || 0).toLocaleString('uk-UA')} ₴`, sub: 'Доходи мінус витрати', color: 'violet' },
+            ];
+            document.getElementById('kpi-grid').innerHTML = cards.map(c => `
+                <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
+                    <div class="text-xs font-semibold text-slate-500 dark:text-zinc-400">${c.label}</div>
+                    <div class="text-2xl font-black mt-1">${c.value}</div>
+                    <div class="text-xs text-slate-400 mt-1">${c.sub}</div>
+                </div>
+            `).join('');
+        }
+
+        async function loadPlantingsPanel() {
+            const q = document.getElementById('p-search')?.value || '';
+            const st = document.getElementById('p-status')?.value || '';
+            const sort = document.getElementById('p-sort')?.value || 'date_desc';
+            const [plantings, fields, crops, workers] = await Promise.all([
+                api(`/api/plantings?search=${encodeURIComponent(q)}&status=${encodeURIComponent(st)}&sort=${encodeURIComponent(sort)}`),
+                api('/api/fields'),
+                api('/api/crops'),
+                api('/api/workers'),
+            ]);
+            cachedFields = fields; cachedCrops = crops; cachedWorkers = workers;
+
+            document.getElementById('panel-plantings').innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h2 class="text-lg font-bold">Посіви та врожайність</h2>
+                            <div class="flex flex-wrap gap-2">
+                                <input id="p-search" value="${esc(q)}" oninput="loadPlantingsPanel()" placeholder="Пошук поля або культури..." class="rounded-lg border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-1.5 text-xs">
+                                <select id="p-status" onchange="loadPlantingsPanel()" class="rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs">
+                                    <option value="">Усі статуси</option>
+                                    <option value="growing" ${st==='growing'?'selected':''}>Росте</option>
+                                    <option value="harvested" ${st==='harvested'?'selected':''}>Зібрано</option>
+                                </select>
+                                <select id="p-sort" onchange="loadPlantingsPanel()" class="rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs">
+                                    <option value="date_desc" ${sort==='date_desc'?'selected':''}>За датою</option>
+                                    <option value="tons_desc" ${sort==='tons_desc'?'selected':''}>За врожаєм</option>
+                                    <option value="area_desc" ${sort==='area_desc'?'selected':''}>За площею</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="text-xs uppercase text-slate-500 border-b border-slate-200 dark:border-zinc-800">
+                                    <tr><th class="py-2">Поле</th><th>Культура</th><th>Посів</th><th>Зібрано</th><th>Статус</th><th></th></tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 dark:divide-zinc-800">
+                                    ${plantings.map(p => `
+                                        <tr>
+                                            <td class="py-2.5 font-semibold">${esc(p.field_name)} <span class="text-xs text-slate-400">(${p.area_ha} га)</span></td>
+                                            <td>${esc(p.crop_name)}</td>
+                                            <td class="text-xs">${esc(p.sowing_date)}</td>
+                                            <td class="font-bold">${p.harvested_tons} т</td>
+                                            <td><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${p.status==='harvested'?'bg-emerald-500/15 text-emerald-600':'bg-amber-500/15 text-amber-600'}">${esc(p.status)}</span></td>
+                                            <td class="text-right space-x-1">
+                                                ${p.status==='growing' ? `<button onclick="harvestPlanting(${p.planting_id})" class="text-xs px-2 py-1 rounded bg-emerald-600 text-white">Зібрати</button>` : ''}
+                                                <button onclick="deletePlanting(${p.planting_id})" class="text-xs text-red-500 px-2">✕</button>
+                                            </td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 space-y-3">
+                        <h3 class="font-bold text-base">+ Новий посів</h3>
+                        <select id="new-p-field" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm">
+                            ${fields.map(f => `<option value="${f.field_id}">${esc(f.name)} (${f.area_ha} га)</option>`).join('')}
+                        </select>
+                        <select id="new-p-crop" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm">
+                            ${crops.map(c => `<option value="${c.crop_id}">${esc(c.name)}</option>`).join('')}
+                        </select>
+                        <select id="new-p-worker" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm">
+                            ${workers.map(w => `<option value="${w.worker_id}">${esc(w.full_name)}</option>`).join('')}
+                        </select>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input id="new-p-sow" type="date" class="rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-xs">
+                            <input id="new-p-exp" type="date" class="rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-xs">
+                        </div>
+                        <button onclick="createPlanting()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm">Додати посів</button>
+                        <hr class="border-slate-200 dark:border-zinc-800 my-2">
+                        <h4 class="font-bold text-sm">Поля ферми (${fields.length})</h4>
+                        <div class="space-y-1.5 text-xs">
+                            ${fields.map(f => `<div class="flex justify-between"><span>${esc(f.name)} (${esc(f.soil_type)})</span><strong>${f.area_ha} га</strong></div>`).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function createPlanting() {
+            await api('/api/plantings', {
+                method: 'POST',
+                body: JSON.stringify({
+                    field_id: Number(document.getElementById('new-p-field').value),
+                    crop_id: Number(document.getElementById('new-p-crop').value),
+                    worker_id: Number(document.getElementById('new-p-worker').value),
+                    sowing_date: document.getElementById('new-p-sow').value,
+                    expected_harvest_date: document.getElementById('new-p-exp').value,
+                })
+            });
+            await refreshAll();
+        }
+        async function harvestPlanting(id) {
+            const tons = prompt('Скільки тонн зібрано?', '150');
+            if (tons === null) return;
+            await api(`/api/plantings/${id}`, { method: 'PUT', body: JSON.stringify({ status: 'harvested', harvested_tons: Number(tons) }) });
+            await refreshAll();
+        }
+        async function deletePlanting(id) {
+            await api(`/api/plantings/${id}`, { method: 'DELETE' });
+            await refreshAll();
+        }
+
+        async function loadAnimalsPanel() {
+            const q = document.getElementById('a-search')?.value || '';
+            const h = document.getElementById('a-health')?.value || '';
+            const [animals, vets] = await Promise.all([
+                api(`/api/animals?search=${encodeURIComponent(q)}&health=${encodeURIComponent(h)}`),
+                api('/api/vet-records'),
+            ]);
+            cachedAnimals = animals;
+            document.getElementById('panel-animals').innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h2 class="text-lg font-bold">Поголів’я тварин</h2>
+                            <div class="flex gap-2">
+                                <input id="a-search" value="${esc(q)}" oninput="loadAnimalsPanel()" placeholder="Бирка або вид..." class="rounded-lg border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-1.5 text-xs">
+                                <select id="a-health" onchange="loadAnimalsPanel()" class="rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs">
+                                    <option value="">Усі стани</option>
+                                    <option value="healthy" ${h==='healthy'?'selected':''}>Здорова</option>
+                                    <option value="sick" ${h==='sick'?'selected':''}>Хвора</option>
+                                    <option value="quarantine" ${h==='quarantine'?'selected':''}>Карантин</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="text-xs uppercase text-slate-500 border-b border-slate-200 dark:border-zinc-800">
+                                    <tr><th class="py-2">Бирка</th><th>Вид / Порода</th><th>Вага</th><th>Стан</th><th>Доглядач</th><th></th></tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 dark:divide-zinc-800">
+                                    ${animals.map(a => `
+                                        <tr>
+                                            <td class="py-2.5 font-bold">${esc(a.tag_number)}</td>
+                                            <td>${esc(a.species)} <span class="text-xs text-slate-400">${esc(a.breed||'')}</span></td>
+                                            <td>${a.weight_kg} кг</td>
+                                            <td><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${a.health_status==='healthy'?'bg-emerald-500/15 text-emerald-600':'bg-rose-500/15 text-rose-600'}">${esc(a.health_status)}</span></td>
+                                            <td class="text-xs">${esc(a.caretaker_name || '—')}</td>
+                                            <td class="text-right"><button onclick="deleteAnimal(${a.animal_id})" class="text-xs text-red-500 px-2">✕</button></td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                        <h3 class="font-bold text-sm pt-2">Останні ветогляди (${vets.length})</h3>
+                        <div class="space-y-1.5 text-xs">
+                            ${vets.slice(0, 6).map(v => `<div class="p-2 rounded-lg bg-slate-50 dark:bg-zinc-950 flex justify-between"><span><strong>${esc(v.tag_number)}</strong> — ${esc(v.procedure_type)}: ${esc(v.notes||'')}</span><span class="text-slate-400">${esc(v.record_date)}</span></div>`).join('')}
+                        </div>
+                    </div>
+
+                    <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 space-y-3">
+                        <h3 class="font-bold text-base">+ Додати тварину</h3>
+                        <input id="new-a-tag" placeholder="Номер бирки (напр. UA-006)" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm">
+                        <input id="new-a-species" placeholder="Вид (напр. ВРХ (Корова))" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm">
+                        <input id="new-a-breed" placeholder="Порода" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm">
+                        <input id="new-a-weight" type="number" step="0.1" placeholder="Вага (кг)" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm">
+                        <select id="new-a-health" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm">
+                            <option value="healthy">healthy</option>
+                            <option value="quarantine">quarantine</option>
+                            <option value="sick">sick</option>
+                        </select>
+                        <button onclick="createAnimal()" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">Додати</button>
+                    </div>
+                </div>
+            `;
+        }
+        async function createAnimal() {
+            await api('/api/animals', {
+                method: 'POST',
+                body: JSON.stringify({
+                    tag_number: document.getElementById('new-a-tag').value,
+                    species: document.getElementById('new-a-species').value,
+                    breed: document.getElementById('new-a-breed').value,
+                    weight_kg: Number(document.getElementById('new-a-weight').value),
+                    health_status: document.getElementById('new-a-health').value,
+                })
+            });
+            await refreshAll();
+        }
+        async function deleteAnimal(id) {
+            await api(`/api/animals/${id}`, { method: 'DELETE' });
+            await refreshAll();
+        }
+
+        async function loadInventoryPanel() {
+            const [inv, mach] = await Promise.all([api('/api/inventory'), api('/api/machinery')]);
+            document.getElementById('panel-inventory').innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4">
+                        <h2 class="text-lg font-bold">Склад ресурсів</h2>
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs uppercase text-slate-500 border-b border-slate-200 dark:border-zinc-800">
+                                <tr><th class="py-2">Назва</th><th>Категорія</th><th>Кількість</th><th>Мін. поріг</th><th></th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 dark:divide-zinc-800">
+                                ${inv.map(i => `
+                                    <tr>
+                                        <td class="py-2 font-semibold">${esc(i.name)}</td>
+                                        <td class="text-xs">${esc(i.category)}</td>
+                                        <td class="font-bold ${i.quantity <= i.min_threshold ? 'text-rose-500' : ''}">${i.quantity} ${esc(i.unit)}</td>
+                                        <td class="text-xs text-slate-400">${i.min_threshold} ${esc(i.unit)}</td>
+                                        <td class="text-right space-x-1">
+                                            <button onclick="updateInvQty(${i.item_id}, ${i.quantity})" class="text-xs px-2 py-1 rounded bg-slate-200 dark:bg-zinc-800">Змінити</button>
+                                            <button onclick="deleteInv(${i.item_id})" class="text-xs text-red-500 px-1">✕</button>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                        <h3 class="font-bold text-base pt-3">Сільгосптехніка (${mach.length})</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                            ${mach.map(m => `<div class="p-3 rounded-xl border border-slate-200 dark:border-zinc-800"><div class="font-bold">${esc(m.name)} ${esc(m.model||'')}</div><div class="text-slate-400">${esc(m.plate_number||'')} • ${esc(m.status)}</div></div>`).join('')}
+                        </div>
+                    </div>
+                    <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 space-y-3">
+                        <h3 class="font-bold text-base">+ Позиція на склад</h3>
+                        <input id="inv-name" placeholder="Назва" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm">
+                        <select id="inv-cat" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm">
+                            <option value="feed">feed (Корм)</option>
+                            <option value="fertilizer">fertilizer (Добриво)</option>
+                            <option value="seed">seed (Насіння)</option>
+                            <option value="fuel">fuel (Паливо)</option>
+                            <option value="equipment">equipment (Обладнання)</option>
+                        </select>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input id="inv-qty" type="number" step="0.1" placeholder="Кількість" class="rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm">
+                            <input id="inv-unit" placeholder="Од. (кг, л)" class="rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm">
+                        </div>
+                        <input id="inv-min" type="number" step="0.1" placeholder="Мін. поріг" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm">
+                        <button onclick="createInv()" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">Додати</button>
+                    </div>
+                </div>
+            `;
+        }
+        async function createInv() {
+            await api('/api/inventory', {
+                method: 'POST',
+                body: JSON.stringify({
+                    name: document.getElementById('inv-name').value,
+                    category: document.getElementById('inv-cat').value,
+                    quantity: Number(document.getElementById('inv-qty').value),
+                    unit: document.getElementById('inv-unit').value,
+                    min_threshold: Number(document.getElementById('inv-min').value || 0),
+                })
+            });
+            await refreshAll();
+        }
+        async function updateInvQty(id, cur) {
+            const q = prompt('Нова кількість:', cur);
+            if (q === null) return;
+            await api(`/api/inventory/${id}`, { method: 'PUT', body: JSON.stringify({ quantity: Number(q) }) });
+            await refreshAll();
+        }
+        async function deleteInv(id) {
+            await api(`/api/inventory/${id}`, { method: 'DELETE' });
+            await refreshAll();
+        }
+
+        async function loadFinancePanel() {
+            const txs = await api('/api/transactions');
+            document.getElementById('panel-finance').innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4">
+                        <h2 class="text-lg font-bold">Фінансові операції</h2>
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs uppercase text-slate-500 border-b border-slate-200 dark:border-zinc-800">
+                                <tr><th class="py-2">Дата</th><th>Категорія</th><th>Опис</th><th>Сума</th><th></th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 dark:divide-zinc-800">
+                                ${txs.map(t => `
+                                    <tr>
+                                        <td class="py-2 text-xs">${esc(t.tx_date)}</td>
+                                        <td class="font-semibold">${esc(t.category)}</td>
+                                        <td class="text-xs text-slate-400">${esc(t.description||'')}</td>
+                                        <td class="font-bold ${t.tx_type==='income'?'text-emerald-600':'text-rose-500'}">${t.tx_type==='income'?'+':'-'}${Number(t.amount).toLocaleString('uk-UA')} ₴</td>
+                                        <td class="text-right"><button onclick="deleteTx(${t.tx_id})" class="text-xs text-red-500 px-2">✕</button></td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 space-y-3">
+                        <h3 class="font-bold text-base">+ Фінансова операція</h3>
+                        <select id="tx-type" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm">
+                            <option value="income">Дохід (income)</option>
+                            <option value="expense">Витрата (expense)</option>
+                        </select>
+                        <input id="tx-cat" placeholder="Категорія" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm">
+                        <input id="tx-amount" type="number" step="0.01" placeholder="Сума (грн)" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm">
+                        <input id="tx-desc" placeholder="Опис" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm">
+                        <button onclick="createTx()" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">Зберегти</button>
+                    </div>
+                </div>
+            `;
+        }
+        async function createTx() {
+            await api('/api/transactions', {
+                method: 'POST',
+                body: JSON.stringify({
+                    tx_type: document.getElementById('tx-type').value,
+                    category: document.getElementById('tx-cat').value,
+                    amount: Number(document.getElementById('tx-amount').value),
+                    description: document.getElementById('tx-desc').value,
+                })
+            });
+            await refreshAll();
+        }
+        async function deleteTx(id) {
+            await api(`/api/transactions/${id}`, { method: 'DELETE' });
+            await refreshAll();
+        }
+
+        async function loadWorkersPanel() {
+            const workers = await api('/api/workers');
+            document.getElementById('panel-workers').innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5">
+                        <h2 class="text-lg font-bold mb-4">Працівники ферми</h2>
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs uppercase text-slate-500 border-b border-slate-200 dark:border-zinc-800">
+                                <tr><th class="py-2">ПІБ</th><th>Посада</th><th>Телефон</th><th>Зарплата</th><th>Статус</th><th></th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 dark:divide-zinc-800">
+                                ${workers.map(w => `
+                                    <tr>
+                                        <td class="py-2 font-semibold">${esc(w.full_name)}</td>
+                                        <td>${esc(w.position)}</td>
+                                        <td class="text-xs">${esc(w.phone||'')}</td>
+                                        <td class="font-bold">${Number(w.salary).toLocaleString('uk-UA')} ₴</td>
+                                        <td class="text-xs">${esc(w.status)}</td>
+                                        <td class="text-right"><button onclick="deleteWorker(${w.worker_id})" class="text-xs text-red-500 px-2">✕</button></td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 space-y-3">
+                        <h3 class="font-bold text-base">+ Новий працівник</h3>
+                        <input id="w-name" placeholder="ПІБ" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm">
+                        <input id="w-pos" placeholder="Посада" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm">
+                        <input id="w-phone" placeholder="Телефон" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm">
+                        <input id="w-sal" type="number" placeholder="Зарплата (грн)" class="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm">
+                        <button onclick="createWorker()" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">Додати</button>
+                    </div>
+                </div>
+            `;
+        }
+        async function createWorker() {
+            await api('/api/workers', {
+                method: 'POST',
+                body: JSON.stringify({
+                    full_name: document.getElementById('w-name').value,
+                    position: document.getElementById('w-pos').value,
+                    phone: document.getElementById('w-phone').value,
+                    salary: Number(document.getElementById('w-sal').value),
+                })
+            });
+            await refreshAll();
+        }
+        async function deleteWorker(id) {
+            await api(`/api/workers/${id}`, { method: 'DELETE' });
+            await refreshAll();
+        }
+
+        async function loadReportsPanel() {
+            document.getElementById('panel-reports').innerHTML = `
+                <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4">
+                    <h2 class="text-lg font-bold">Інформаційно-пошукові SQL-запити (PostgreSQL)</h2>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="runReport('yield')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">1. Врожайність полів</button>
+                        <button onclick="runReport('low_stock')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">2. Критичні залишки (VIEW)</button>
+                        <button onclick="runReport('finance')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">3. Фінансове зведення (VIEW)</button>
+                        <button onclick="runReport('workload')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">4. Навантаження працівників</button>
+                    </div>
+                    <div id="report-output" class="text-sm text-slate-500">Оберіть звіт вище для виконання SQL-запиту в реальному часі.</div>
+                </div>
+            `;
+        }
+        async function runReport(id) {
+            const rep = await api(`/api/reports/${id}`);
+            const cols = rep.rows.length ? Object.keys(rep.rows[0]) : [];
+            document.getElementById('report-output').innerHTML = `
+                <div class="space-y-3">
+                    <h3 class="font-bold text-base text-slate-800 dark:text-zinc-100">${esc(rep.title)}</h3>
+                    <pre class="p-3 rounded-xl bg-slate-900 text-emerald-300 text-xs overflow-x-auto">${esc(rep.sql)}</pre>
+                    ${cols.length === 0 ? '<p class="text-xs">Результатів немає.</p>' : `
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="text-xs uppercase text-slate-500 border-b border-slate-200 dark:border-zinc-800">
+                                    <tr>${cols.map(c => `<th class="py-2 pr-3">${esc(c)}</th>`).join('')}</tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 dark:divide-zinc-800">
+                                    ${rep.rows.map(r => `<tr>${cols.map(c => `<td class="py-2 pr-3">${esc(r[c])}</td>`).join('')}</tr>`).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        async function exportData() {
+            const data = await api('/api/export');
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'agrofarm_export.json';
+            a.click();
+        }
+        async function importData(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const json = JSON.parse(await file.text());
+            const res = await api('/api/import', { method: 'POST', body: JSON.stringify({ inventory: json.inventory || [] }) });
+            alert(`Імпортовано позицій складу: ${res.imported_inventory}`);
+            await refreshAll();
+        }
+
+        async function refreshAll() {
+            await refreshAuth();
+            await Promise.all([
+                loadDashboard(),
+                loadPlantingsPanel(),
+                loadAnimalsPanel(),
+                loadInventoryPanel(),
+                loadFinancePanel(),
+                loadWorkersPanel(),
+                loadReportsPanel(),
+            ]);
+        }
+
+        refreshAll();
+    </script>
+</body>
+</html>
