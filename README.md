@@ -1,1 +1,0 @@
-# agrofarm-app
