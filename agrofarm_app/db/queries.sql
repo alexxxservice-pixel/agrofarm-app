@@ -1,9 +1,3 @@
--- ============================================================================
--- Інформаційно-пошукові запити (розділ 4.3.2 курсової роботи)
--- Тема: "База даних та інформаційна система управління фермою"
--- ============================================================================
-
--- 1. Загальна врожайність та ефективність кожного поля (JOIN + обчислення)
 SELECT
     f.name AS field_name,
     f.area_ha,
@@ -19,7 +13,6 @@ JOIN crops c ON c.crop_id = p.crop_id
 LEFT JOIN workers w ON w.worker_id = p.worker_id
 ORDER BY p.sowing_date DESC;
 
--- 2. Топ культур за зібраним врожаєм (GROUP BY + HAVING + агрегація)
 SELECT
     c.name AS crop_name,
     COUNT(p.planting_id) AS plantings_count,
@@ -33,7 +26,6 @@ GROUP BY c.crop_id, c.name
 HAVING SUM(p.harvested_tons) > 0
 ORDER BY total_harvest_tons DESC;
 
--- 3. Тварини, які потребують уваги або прострочили/мають найближчий ветогляд
 SELECT
     a.tag_number,
     a.species,
@@ -50,7 +42,6 @@ WHERE a.health_status <> 'healthy'
    OR (v.next_due_date IS NOT NULL AND v.next_due_date <= CURRENT_DATE + INTERVAL '14 days')
 ORDER BY v.next_due_date ASC NULLS LAST;
 
--- 4. Критичні залишки на складі (використання VIEW v_low_stock_inventory)
 SELECT
     item_id,
     name,
@@ -62,14 +53,12 @@ SELECT
 FROM v_low_stock_inventory
 ORDER BY deficit DESC;
 
--- 5. Фінансовий баланс ферми: доходи, витрати та чистий прибуток
 SELECT
     SUM(CASE WHEN tx_type = 'income' THEN amount ELSE 0 END) AS total_income,
     SUM(CASE WHEN tx_type = 'expense' THEN amount ELSE 0 END) AS total_expense,
     SUM(CASE WHEN tx_type = 'income' THEN amount ELSE -amount END) AS net_profit
 FROM transactions;
 
--- 6. Навантаження на працівників (поля, тварини, техніка) через CTE та підзапити
 WITH stats AS (
     SELECT
         w.worker_id,
